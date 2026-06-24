@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useLocalStorage } from 'classic-react-hooks'
 import { AmbientBackground } from './components/AmbientBackground'
+import { urlSchemas } from '@repo/shared'
 
 function App() {
    const [url, setUrl] = useState('')
@@ -13,6 +14,12 @@ function App() {
    const handleSubmit = async (e: React.FormEvent) => {
       e.preventDefault()
       setError(null)
+
+      const validation = urlSchemas.createUrl.safeParse({ longUrl: url })
+      if (!validation.success) {
+         setError(validation.error.issues[0].message)
+         return
+      }
 
       try {
          const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/url/shorten`, {

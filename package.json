@@ -1,14 +1,15 @@
 {
    "name": "url-shortener-root",
    "private": true,
-   "version": "1.0.0",
+   "packageManager": "pnpm@10.5.2",
    "scripts": {
-      "dev": "concurrently \"cd backend && npm run dev\" \"cd frontend && npm run dev\"",
+      "dev": "turbo run dev",
+      "build": "turbo run build",
       "format": "prettier --cache --write \"**/*.{js,ts,jsx,tsx,json,md,css}\""
    },
    "devDependencies": {
-      "concurrently": "^9.2.3",
-      "prettier": "2.8.7"
+      "prettier": "2.8.7",
+      "turbo": "^2.4.4"
    },
    "prettier": {
       "arrowParens": "always",

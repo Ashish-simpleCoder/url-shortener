@@ -37,3 +37,4 @@ app.listen(port, () => {
 
 // https://augustatseattle.medium.com/building-a-url-shortener-a-complete-system-design-guide-d50e98a9d395
 // https://chanhle.dev/en/blog/url-shortener-short-code-generation
+// https://blog.algomaster.io/p/design-a-url-shortener
