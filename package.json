@@ -1,0 +1,23 @@
+{
+   "name": "url-shortener-root",
+   "private": true,
+   "version": "1.0.0",
+   "scripts": {
+      "dev": "concurrently \"cd backend && npm run dev\" \"cd frontend && npm run dev\"",
+      "format": "prettier --cache --write \"**/*.{js,ts,jsx,tsx,json,md,css}\""
+   },
+   "devDependencies": {
+      "concurrently": "^9.2.3",
+      "prettier": "2.8.7"
+   },
+   "prettier": {
+      "arrowParens": "always",
+      "printWidth": 120,
+      "semi": false,
+      "endOfLine": "lf",
+      "singleQuote": true,
+      "tabWidth": 3,
+      "jsxSingleQuote": true,
+      "trailingComma": "es5"
+   }
+}

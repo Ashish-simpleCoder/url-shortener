@@ -1,0 +1,137 @@
+import { useState } from 'react'
+import { useLocalStorage } from 'classic-react-hooks'
+import { AmbientBackground } from './components/AmbientBackground'
+
+function App() {
+   const [url, setUrl] = useState('')
+   const [error, setError] = useState<string | null>(null)
+   const [history, setHistory] = useLocalStorage<{ original: string; shortened: string }[]>({
+      key: 'url-history',
+      initialValue: [],
+   })
+
+   const handleSubmit = async (e: React.FormEvent) => {
+      e.preventDefault()
+      setError(null)
+
+      try {
+         const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/url/shorten`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ longUrl: url }),
+         })
+
+         const data = await response.json()
+
+         if (!response.ok) {
+            throw new Error(data.message || 'Failed to shorten URL')
+         }
+
+         const shortUrl = `${import.meta.env.VITE_API_BASE_URL}/url/shorten/${data.short_code}`
+         const newEntry = {
+            original: url,
+            shortened: shortUrl,
+         }
+
+         setHistory([newEntry, ...history])
+      } catch (err: any) {
+         console.error('Error:', err)
+         setError(err.message || 'An unexpected error occurred')
+      }
+   }
+
+   return (
+      <div className='relative min-h-screen'>
+         <AmbientBackground />
+         <main className='relative z-10 flex min-h-screen flex-col items-center justify-center p-6'>
+            <div className='w-full max-w-xl text-center'>
+               <h1 className='mb-6 text-6xl font-semibold tracking-tighter text-transparent bg-clip-text bg-gradient-to-b from-white via-white/95 to-white/70'>
+                  URL Shortener
+               </h1>
+               <p className='mb-10 text-lg text-foreground-muted'>
+                  Transform long, complex URLs into concise, elegant links.
+               </p>
+
+               <form
+                  onSubmit={handleSubmit}
+                  className='relative group w-full flex items-center p-2 rounded-2xl bg-background-elevated border border-white/[0.06] shadow-[0_0_0_1px_rgba(255,255,255,0.06),0_2px_20px_rgba(0,0,0,0.4)]'
+               >
+                  <input
+                     type='url'
+                     value={url}
+                     onChange={(e) => setUrl(e.target.value)}
+                     placeholder='Paste your URL here...'
+                     className='flex-1 bg-transparent px-4 py-3 text-foreground placeholder:text-foreground-subtle focus:outline-none'
+                     required
+                  />
+                  <button
+                     type='submit'
+                     className='px-6 py-3 rounded-lg bg-accent text-white font-medium hover:bg-accent-bright transition-all shadow-[0_0_0_1px_rgba(94,106,210,0.5),0_4px_12px_rgba(94,106,210,0.3)]'
+                  >
+                     Shorten
+                  </button>
+               </form>
+
+               {error && (
+                  <div className='mt-4 p-4 rounded-lg bg-red-900/20 border border-red-500/20 text-red-400 text-sm'>
+                     {error}
+                  </div>
+               )}
+
+               {history.length > 0 && (
+                  <div className='mt-16 w-full text-left'>
+                     <div className='flex items-center justify-between mb-6'>
+                        <h2 className='text-lg font-semibold text-foreground flex items-center gap-2'>
+                           <span className='w-1.5 h-6 bg-accent rounded-full'></span>
+                           Recent Conversions
+                        </h2>
+                        <button
+                           onClick={() => setHistory([])}
+                           className='text-xs font-medium text-foreground-muted hover:text-red-400 transition-colors px-3 py-1.5 rounded-full border border-white/5 hover:border-red-500/20'
+                        >
+                           Clear history
+                        </button>
+                     </div>
+                     <div className='space-y-3'>
+                        {history.map((item, index) => (
+                           <div
+                              key={index}
+                              className='group relative p-5 rounded-2xl bg-background-elevated border border-white/[0.06] hover:border-accent/30 transition-all hover:shadow-[0_0_40px_rgba(94,106,210,0.1)] flex items-center justify-between'
+                           >
+                              <div className='flex flex-col gap-1 min-w-0'>
+                                 <p className='text-xs text-foreground-muted truncate font-mono'>{item.original}</p>
+                                 <a
+                                    href={item.shortened}
+                                    target='_blank'
+                                    rel='noopener noreferrer'
+                                    className='text-sm font-semibold text-accent hover:underline flex items-center gap-1.5'
+                                 >
+                                    {item.shortened.replace(/^https?:\/\//, '')}
+                                 </a>
+                              </div>
+                              <button
+                                 onClick={() => setHistory(history.filter((_, i) => i !== index))}
+                                 className='p-2 rounded-lg opacity-0 group-hover:opacity-100 hover:bg-red-500/10 text-foreground-muted hover:text-red-400 transition-all'
+                                 title='Delete'
+                              >
+                                 <svg className='w-4 h-4' fill='none' viewBox='0 0 24 24' stroke='currentColor'>
+                                    <path
+                                       strokeLinecap='round'
+                                       strokeLinejoin='round'
+                                       strokeWidth={2}
+                                       d='M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16'
+                                    />
+                                 </svg>
+                              </button>
+                           </div>
+                        ))}
+                     </div>
+                  </div>
+               )}
+            </div>
+         </main>
+      </div>
+   )
+}
+
+export default App

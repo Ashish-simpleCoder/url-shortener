@@ -1,0 +1,25 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+   body {
+      @apply bg-background-base text-foreground antialiased selection:bg-accent/30;
+      margin: 0;
+   }
+}
+
+@layer utilities {
+   .bg-ambient {
+      @apply fixed inset-0 z-0 overflow-hidden;
+      background: radial-gradient(ellipse at top, #0a0a0f 0%, #050506 50%, #020203 100%);
+   }
+
+   /* Ambient Blobs */
+   .blob {
+      @apply absolute rounded-full blur-[120px] animate-float opacity-20;
+      background: var(--blob-color);
+   }
+}
