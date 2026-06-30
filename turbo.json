@@ -1,6 +1,9 @@
 {
    "$schema": "https://turbo.build/schema.json",
    "tasks": {
+      "clear": {
+         "dependsOn": ["^clear"]
+      },
       "build": {
          "dependsOn": ["^build"],
          "outputs": ["dist/**", ".next/**", "!.next/cache/**"]

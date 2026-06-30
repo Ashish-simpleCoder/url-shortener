@@ -5,7 +5,8 @@
    "scripts": {
       "dev": "turbo run dev",
       "build": "turbo run build",
-      "format": "prettier --cache --write \"**/*.{js,ts,jsx,tsx,json,md,css}\""
+      "format": "prettier --cache --write \"**/*.{js,ts,jsx,tsx,json,md,css}\"",
+      "clear": "turbo run clear && rm -rf .turbo && rm -rf frontend/dist && rm -rf backend/dist && rm -rf frontend/.turbo && rm -rf backend/.turbo"
    },
    "devDependencies": {
       "prettier": "2.8.7",

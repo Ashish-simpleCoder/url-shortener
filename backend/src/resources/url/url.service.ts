@@ -38,4 +38,10 @@ export const urlService = {
          return res
       } catch (err) {}
    },
+   async updateUrl(newAccessCount: number, shortCode: string) {
+      try {
+         const res = await urlRepository.updateUrl(newAccessCount, shortCode)
+         return res
+      } catch (err) {}
+   },
 }
