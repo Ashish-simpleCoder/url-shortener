@@ -24,19 +24,30 @@ app.use(
       origin: 'http://localhost:5173',
    })
 )
-app.use(express.json())
+
+// Limit json payload size
+app.use(express.json({ limit: '10kb' }))
 
 app.use('/', router)
 
-app.get('/', (req, res) => {
-   res.json({ message: 'Hello World!' })
+app.get('/health', (req, res) => {
+   res.json({ status: 'ok', timestamp: new Date().toISOString() })
 })
 
 // Error handler (must be after all routes)
 app.use(errorHandler)
 
-app.listen(port, () => {
+const server = app.listen(port, () => {
    console.log(`Server is running on port ${port}`)
+})
+
+// Graceful shutdown
+process.on('SIGTERM', () => {
+   console.log('SIGTERM received. Shutting down gracefully...')
+   server.close(() => {
+      console.log('Server closed')
+      process.exit(0)
+   })
 })
 
 // https://augustatseattle.medium.com/building-a-url-shortener-a-complete-system-design-guide-d50e98a9d395
