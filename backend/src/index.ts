@@ -2,6 +2,7 @@ import express from 'express'
 import cors from 'cors'
 import router from './resources/url/url.route'
 import { dbPool } from './configs/db'
+import { errorHandler } from './middlewares/error-handler'
 
 const app = express()
 const port = process.env.PORT || 3000
@@ -30,6 +31,9 @@ app.use('/', router)
 app.get('/', (req, res) => {
    res.json({ message: 'Hello World!' })
 })
+
+// Error handler (must be after all routes)
+app.use(errorHandler)
 
 app.listen(port, () => {
    console.log(`Server is running on port ${port}`)
