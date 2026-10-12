@@ -44,4 +44,10 @@ export const urlService = {
          return res
       } catch (err) {}
    },
+   async deleteUrl(shortCode: string) {
+      try {
+         const res = await urlRepository.deleteUrl(shortCode)
+         return res
+      } catch (err) {}
+   },
 }

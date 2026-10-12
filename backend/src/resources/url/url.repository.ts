@@ -9,7 +9,9 @@ export const urlRepository = {
       return res.rows[0]
    },
    getUrl: async (shortCode: string) => {
-      const res = await dbPool.query(`SELECT long_url, access_count FROM urls where short_code=$1`, [shortCode])
+      const res = await dbPool.query(`SELECT long_url, access_count, expire_at FROM urls where short_code=$1`, [
+         shortCode,
+      ])
       return res.rows[0]
    },
    updateUrl: async (newAccessCount: number, shortCode: string) => {
@@ -17,6 +19,10 @@ export const urlRepository = {
          newAccessCount,
          shortCode,
       ])
+      return res.rows[0]
+   },
+   deleteUrl: async (shortCode: string) => {
+      const res = await dbPool.query(`DELETE from urls WHERE shortCode = $1`, [shortCode])
       return res.rows[0]
    },
 }
