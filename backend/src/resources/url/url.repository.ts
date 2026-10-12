@@ -22,7 +22,7 @@ export const urlRepository = {
       return res.rows[0]
    },
    deleteUrl: async (shortCode: string) => {
-      const res = await dbPool.query(`DELETE from urls WHERE shortCode = $1`, [shortCode])
+      const res = await dbPool.query(`DELETE from urls WHERE short_code = $1`, [shortCode])
       return res.rows[0]
    },
 }
