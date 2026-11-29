@@ -1,2 +1,2 @@
-import { urlSchemas } from '@repo/shared'
+import { urlSchemas } from 'shared'
 export { urlSchemas }

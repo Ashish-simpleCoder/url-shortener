@@ -82,7 +82,7 @@ export class UrlService {
    private toCreateResponse(shortCode: string, originalUrl: string, createdAt: Date): CreateUrlResponse {
       return {
          shortCode,
-         shortUrl: `${process.env.BASE_URL}/${shortCode}`,
+         shortUrl: `${process.env.BASE_URL}/api/${shortCode}`,
          originalUrl,
          createdAt,
       }

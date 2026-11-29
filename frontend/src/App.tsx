@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useLocalStorage } from 'classic-react-hooks'
 import { AmbientBackground } from './components/AmbientBackground'
-import { urlSchemas } from '@repo/shared'
+import { urlSchemas } from 'shared'
 
 function App() {
    const [url, setUrl] = useState('')
+   const [customAlias, setCustomAlias] = useState('')
    const [error, setError] = useState<string | null>(null)
    const [history, setHistory] = useLocalStorage<{ original: string; shortened: string }[]>({
       key: 'url-history',
@@ -15,32 +16,39 @@ function App() {
       e.preventDefault()
       setError(null)
 
-      const validation = urlSchemas.createUrl.safeParse({ originalUrl: url })
+      const trimmedAlias = customAlias.trim()
+      const payload = {
+         originalUrl: url,
+         ...(trimmedAlias ? { customAlias: trimmedAlias } : {}),
+      }
+
+      const validation = urlSchemas.createUrl.safeParse(payload)
       if (!validation.success) {
          setError(validation.error.issues[0].message)
          return
       }
 
       try {
-         const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/url/shorten`, {
+         const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/urls/shorten`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ originalUrl: url }),
+            body: JSON.stringify(payload),
          })
 
          const data = await response.json()
 
          if (!response.ok) {
-            throw new Error(data.message || 'Failed to shorten URL')
+            throw new Error(data.error || data.message || 'Failed to shorten URL')
          }
 
-         const shortUrl = `${import.meta.env.VITE_API_BASE_URL}/url/shorten/${data.short_code}`
          const newEntry = {
-            original: url,
-            shortened: shortUrl,
+            original: data.originalUrl,
+            shortened: data.shortUrl,
          }
 
          setHistory([newEntry, ...history])
+         setUrl('')
+         setCustomAlias('')
       } catch (err: any) {
          console.error('Error:', err)
          setError(err.message || 'An unexpected error occurred')
@@ -59,24 +67,49 @@ function App() {
                   Transform long, complex URLs into concise, elegant links.
                </p>
 
-               <form
-                  onSubmit={handleSubmit}
-                  className='relative group w-full flex items-center p-2 rounded-2xl bg-background-elevated border border-white/[0.06] shadow-[0_0_0_1px_rgba(255,255,255,0.06),0_2px_20px_rgba(0,0,0,0.4)]'
-               >
-                  <input
-                     type='url'
-                     value={url}
-                     onChange={(e) => setUrl(e.target.value)}
-                     placeholder='Paste your URL here...'
-                     className='flex-1 bg-transparent px-4 py-3 text-foreground placeholder:text-foreground-subtle focus:outline-none'
-                     required
-                  />
-                  <button
-                     type='submit'
-                     className='px-6 py-3 rounded-lg bg-accent text-white font-medium hover:bg-accent-bright transition-all shadow-[0_0_0_1px_rgba(94,106,210,0.5),0_4px_12px_rgba(94,106,210,0.3)]'
-                  >
-                     Shorten
-                  </button>
+               <form onSubmit={handleSubmit} className='w-full space-y-3'>
+                  <div className='relative group w-full flex items-center p-2 rounded-2xl bg-background-elevated border border-white/[0.06] shadow-[0_0_0_1px_rgba(255,255,255,0.06),0_2px_20px_rgba(0,0,0,0.4)]'>
+                     <input
+                        type='url'
+                        value={url}
+                        onChange={(e) => setUrl(e.target.value)}
+                        placeholder='Paste your URL here...'
+                        className='flex-1 bg-transparent px-4 py-3 text-foreground placeholder:text-foreground-subtle focus:outline-none'
+                        required
+                     />
+                     <button
+                        type='submit'
+                        className='px-6 py-3 rounded-lg bg-accent text-white font-medium hover:bg-accent-bright transition-all shadow-[0_0_0_1px_rgba(94,106,210,0.5),0_4px_12px_rgba(94,106,210,0.3)]'
+                     >
+                        Shorten
+                     </button>
+                  </div>
+
+                  <div className='flex items-center gap-2 px-4 py-2.5 rounded-xl bg-background-elevated/80 border border-white/[0.06] focus-within:border-accent/40 transition-colors'>
+                     <span className='text-xs font-medium text-foreground-muted whitespace-nowrap select-none'>
+                        Custom alias
+                     </span>
+                     <span className='text-white/20 select-none'>/</span>
+                     <input
+                        type='text'
+                        value={customAlias}
+                        onChange={(e) => setCustomAlias(e.target.value)}
+                        placeholder='optional (3-30 chars, e.g. my-link)'
+                        maxLength={30}
+                        aria-label='Custom alias (optional)'
+                        className='flex-1 bg-transparent text-sm text-foreground placeholder:text-foreground-subtle focus:outline-none font-mono'
+                     />
+                     {customAlias && (
+                        <button
+                           type='button'
+                           onClick={() => setCustomAlias('')}
+                           className='text-xs text-foreground-muted hover:text-foreground transition-colors px-1.5 py-0.5'
+                           title='Clear alias'
+                        >
+                           Clear
+                        </button>
+                     )}
+                  </div>
                </form>
 
                {error && (
