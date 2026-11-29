@@ -4,6 +4,9 @@
       "clear": {
          "dependsOn": ["^clear"]
       },
+      "start": {
+         "dependsOn": ["^start"]
+      },
       "build": {
          "dependsOn": ["^build"],
          "outputs": ["dist/**", ".next/**", "!.next/cache/**"]

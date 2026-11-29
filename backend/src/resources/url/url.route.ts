@@ -5,7 +5,8 @@ import { validate } from '../../middlewares/validate'
 
 const router: Router = express.Router()
 
-router.post('/url/shorten', validate(urlSchemas.createUrl, 'body'), urlShortenerController.createShortCode)
-router.get('/url/shorten/:short_code', validate(urlSchemas.getUrl, 'params'), urlShortenerController.getUrl)
+router.post('/urls/shorten', validate(urlSchemas.createUrl, 'body'), urlShortenerController.createShortCode)
+router.get('/:short_code', validate(urlSchemas.getUrl, 'params'), urlShortenerController.resolveAndTrack)
+router.get('/urls/:short_code/stats', validate(urlSchemas.getUrl, 'params'), urlShortenerController.getUrlStats)
 
 export default router

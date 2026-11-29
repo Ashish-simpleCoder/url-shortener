@@ -15,7 +15,7 @@ function App() {
       e.preventDefault()
       setError(null)
 
-      const validation = urlSchemas.createUrl.safeParse({ longUrl: url })
+      const validation = urlSchemas.createUrl.safeParse({ originalUrl: url })
       if (!validation.success) {
          setError(validation.error.issues[0].message)
          return
@@ -25,7 +25,7 @@ function App() {
          const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/url/shorten`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ longUrl: url }),
+            body: JSON.stringify({ originalUrl: url }),
          })
 
          const data = await response.json()

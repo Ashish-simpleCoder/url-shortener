@@ -1,6 +1,6 @@
 {
    "ignore": ["node_modules", "dist"],
-   "watch": ["src"],
+   "watch": ["src", "../packages/shared"],
    "ext": "ts",
-   "exec": "ts-node src/index.ts"
+   "exec": "tsx src/index.ts"
 }
