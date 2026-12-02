@@ -2,37 +2,49 @@ import { prismaStore } from '../../store/prismaStore'
 import { CreateUrlResponse, UrlStatsResponse } from '../../types/urls.type'
 import { generateRandomCode } from '../../utils'
 import { AppError } from '../../middlewares/error-handler'
+import { Prisma } from '../../generated/prisma/client'
+import { prisma } from '../../lib/prisma'
+import { RESERVED_WORDS_CUSTOM_ALIAS } from '../../config/reservedWords'
 
 export class UrlService {
    async createShortenUrl(originalUrl: string, customAlias?: string): Promise<CreateUrlResponse> {
-      // check if url was already shortened
-      const existing = await prismaStore.findByOriginalUrl(originalUrl)
-
-      if (existing && !customAlias) {
-         return this.toCreateResponse(existing.shortCode, existing.originalUrl, existing.createdAt)
-      }
-
-      // use custom alias or generate short code
-      let shortCode: string
+      // If custom alias provided, try it directly
       if (customAlias) {
-         if (await prismaStore.exists(customAlias)) {
-            throw new AppError('Custom alias is already taken', 409)
+         return this.createWithCustomAlias(originalUrl, customAlias)
+      }
+      let attempt = 1
+      const MAX_RETRIES = 5
+      // Random generation with retry on collision
+      for (attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+         try {
+            const shortCode = generateRandomCode(7)
+
+            const url = await prismaStore.save({
+               id: crypto.randomUUID(),
+               shortCode,
+               originalUrl,
+               createdAt: new Date(),
+               clickCount: 0,
+            })
+
+            return this.toCreateResponse(url.shortCode, url.originalUrl, url.createdAt)
+         } catch (err: unknown) {
+            // P2002 = Unique constraint violation in Prisma
+            if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+               if (attempt === MAX_RETRIES) {
+                  throw new Error(`Failed to generate unique short code. Please try again.`)
+               }
+               // Retry with a new random code
+               continue
+            }
+
+            // Re-throw non-collision errors
+            throw err
          }
-         shortCode = customAlias
-      } else {
-         shortCode = await this.generateUniqueCode()
       }
 
-      // Save the record
-      const record = await prismaStore.save({
-         id: crypto.randomUUID(),
-         shortCode,
-         originalUrl,
-         createdAt: new Date(),
-         clickCount: 0,
-      })
-
-      return this.toCreateResponse(record.shortCode, record.originalUrl, record.createdAt)
+      // TypeScript needs this (unreachable in practice)
+      throw new AppError('Failed to generate short code', 503)
    }
 
    async resolveAndTrack(shortCode: string): Promise<string> {
@@ -66,25 +78,40 @@ export class UrlService {
       }
    }
 
-   private async generateUniqueCode(): Promise<string> {
-      const MAX_RETRIES = 5
-
-      for (let i = 0; i < MAX_RETRIES; i++) {
-         const code = generateRandomCode(7)
-         if (!(await prismaStore.exists(code))) {
-            return code
-         }
-      }
-
-      throw new AppError('Failed to generate unique short code. Please try again.', 500)
-   }
-
    private toCreateResponse(shortCode: string, originalUrl: string, createdAt: Date): CreateUrlResponse {
       return {
          shortCode,
          shortUrl: `${process.env.BASE_URL}/api/${shortCode}`,
          originalUrl,
          createdAt,
+      }
+   }
+
+   private async createWithCustomAlias(originalUrl: string, alias: string) {
+      // Reserved word check (case-insensitive)
+      if (RESERVED_WORDS_CUSTOM_ALIAS.has(alias.toLowerCase())) {
+         throw new AppError(`"${alias}" is a reserved word and cannot be used`, 400)
+      }
+      try {
+         const url = await prisma.url.create({
+            data: {
+               shortCode: alias,
+               originalUrl,
+               isCustomAlias: true,
+            },
+         })
+
+         return {
+            shortUrl: `${process.env.BASE_URL}/api/${url.shortCode}`,
+            shortCode: url.shortCode,
+            originalUrl: url.originalUrl,
+            createdAt: url.createdAt,
+         }
+      } catch (error) {
+         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+            throw new AppError(`Custom alias "${alias}" is already taken`, 409)
+         }
+         throw error
       }
    }
 }

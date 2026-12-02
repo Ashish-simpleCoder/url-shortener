@@ -6,6 +6,9 @@
       "dev": "concurrently -n backend,frontend -c blue,magenta \"pnpm run dev:backend\" \"pnpm run dev:frontend\"",
       "dev:frontend": "pnpm --dir frontend dev",
       "dev:backend": "pnpm --dir backend dev",
+      "start": "concurrently -n backend,frontend -c blue,magenta \"pnpm run start:backend\" \"pnpm run start:frontend\"",
+      "start:frontend": "pnpm --dir frontend start",
+      "start:backend": "pnpm --dir backend start",
       "build": "pnpm --dir backend build && pnpm --dir frontend build",
       "format": "prettier --cache --write \"**/*.{js,ts,jsx,tsx,json,md,css}\"",
       "clear": "rm -rf frontend/dist backend/dist"

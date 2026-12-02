@@ -45,6 +45,8 @@ graph TD
 │   ├── tsconfig.json
 │   └── src/
 │       ├── index.ts                # App entry, CORS, /api & /health routes, graceful shutdown
+│       ├── config/
+│       │   └── reservedWords.ts    # Reserved words blocked from custom aliases
 │       ├── lib/prisma.ts           # Prisma client instance
 │       ├── middlewares/
 │       │   ├── error-handler.ts    # AppError class & global errorHandler
@@ -89,7 +91,7 @@ graph TD
 ### `shared` (`shared/`)
 
 -  **Validation**: `zod` (`^4.4.3`)
--  **Linkage**: Referenced by both `frontend` and `backend` as `"shared": "file:../shared"` in `package.json`, ensuring a single source of truth for `urlSchemas` (`createUrl`, `getUrl`).
+-  **Linkage**: Referenced by both `frontend` and `backend` as `"shared": "file:../shared"` in `package.json`, ensuring a single source of truth for `urlSchemas` (`createUrl`, `getUrl`, including `customAlias` format and boundary rules).
 
 ### `backend` (`backend/`)
 
@@ -111,7 +113,56 @@ graph TD
 
 ---
 
-## 4. Coding Standards & Compiler Rules
+## 4. Short Link Generation
+
+Short links are created via `POST /api/urls/shorten`, which validates the request body with `urlSchemas.createUrl` (`shared/url.schema.ts`) and delegates to `UrlService.createShortenUrl` (`backend/src/resources/url/url.service.ts`). Depending on whether `customAlias` is provided, the service routes through either the **Base62 Random Short Code** path or the **Custom Alias** path.
+
+```mermaid
+flowchart TD
+    Req["POST /api/urls/shorten"] --> Val["Validate body (urlSchemas.createUrl)"]
+    Val -->|Invalid| Err400["400 Bad Request"]
+    Val -->|Valid| Branch{"customAlias provided?"}
+
+    Branch -->|Yes| Reserved{"In RESERVED_WORDS_CUSTOM_ALIAS?"}
+    Reserved -->|Yes| ErrReserved["400 Bad Request (Reserved word)"]
+    Reserved -->|No| SaveCustom["prisma.url.create (isCustomAlias: true)"]
+    SaveCustom -->|P2002| Err409["409 Conflict (Alias taken)"]
+    SaveCustom -->|Success| Res201["201 Created"]
+
+    Branch -->|No| Gen["generateRandomCode(7) via crypto.randomBytes"]
+    Gen --> SaveRand["prismaStore.save (isCustomAlias: false)"]
+    SaveRand -->|Success| Res201
+    SaveRand -->|"P2002 & attempt < 5"| Gen
+    SaveRand -->|"P2002 & attempt == 5"| ErrRetry["Error: Max retries (5) exceeded"]
+```
+
+### Base62 Short Code Algorithm
+
+-  **Implementation**: `generateRandomCode(length = 7)` in `backend/src/utils/index.ts`
+-  **Alphabet**: 62 URL-safe characters (`0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ`)
+-  **Generation**: Allocates `length` cryptographically random bytes via `crypto.randomBytes(length)` and maps each byte into the alphabet using `bytes[i] % 62`.
+-  **Keyspace**: $62^7 = 3,521,614,606,208$ (~3.52 trillion) possible 7-character codes, keeping collision probability negligible at moderate scale while producing compact, non-sequential identifiers.
+
+### Collision Handling & Persistence
+
+-  **Database Enforcement**: Uniqueness is enforced at the PostgreSQL layer via `@unique` on `Url.shortCode` (`urls.short_code` in `backend/prisma/schema.prisma`).
+-  **Bounded Retry Loop**: `UrlService.createShortenUrl` attempts to persist the generated code via `prismaStore.save` (`isCustomAlias: false` by default) up to `MAX_RETRIES = 5` times.
+-  **Prisma `P2002` Handling**: If `prismaStore.save` throws `Prisma.PrismaClientKnownRequestError` with code `P2002` (unique constraint violation), the loop generates a new 7-character code and retries. On the 5th consecutive collision, an error is thrown; non-`P2002` errors are re-thrown immediately.
+
+### Custom Alias Path
+
+-  **Format Rules**: Enforced by `urlSchemas.createUrl` in `shared/url.schema.ts` (3–30 characters, `[a-zA-Z0-9_-]`, cannot start or end with `-` or `_`).
+-  **Reserved Words**: `UrlService.createWithCustomAlias` performs a case-insensitive lookup against `RESERVED_WORDS_CUSTOM_ALIAS` (`backend/src/config/reservedWords.ts`) to protect system and API routes (`/api`, `/health`, `/admin`, etc.), throwing `AppError(..., 400)` on match.
+-  **Persistence & Conflicts**: Persisted directly via `prisma.url.create` with `isCustomAlias: true`. Duplicate `short_code` (`P2002`) throws `AppError(..., 409)` without retrying.
+
+### Design Rationale
+
+-  **Stateless & Non-Sequential**: Generating random Base62 codes with a database unique constraint avoids central auto-increment/sequence bottlenecks, prevents URL enumeration, and supports straightforward horizontal scaling across backend instances.
+-  **Known Characteristics**: Reducing `crypto.randomBytes` via `% 62` introduces minor modulo bias (`256 % 62 = 8`), which is acceptable for short URL identifiers that are not used as cryptographic security tokens.
+
+---
+
+## 5. Coding Standards & Compiler Rules
 
 ### Formatting (Prettier)
 
@@ -145,17 +196,21 @@ Configured in root `package.json` and enforced via `pnpm run format`:
 -  **Resource-Based Modules**: Domain logic is grouped under `src/resources/<domain>/` (`*.route.ts`, `*.controller.ts`, `*.service.ts`, `*.schema.ts`).
 -  **Request Validation**: Routes use the `validate(schema, target)` middleware (`body` | `params` | `query`) with shared Zod schemas, returning `400` with the first validation issue message on failure.
 -  **Error Handling**: Domain/application errors throw `AppError(message, statusCode)`, handled centrally by `errorHandler` in `src/middlewares/error-handler.ts`.
+-  **Short Code & Custom Aliases**: Random 7-character codes retry up to `5` times on Prisma unique constraint (`P2002`) collisions. Custom aliases are checked case-insensitively against `RESERVED_WORDS_CUSTOM_ALIAS` (`src/config/reservedWords.ts`, returning `400`), persisted with `isCustomAlias: true` on the `Url` model, and return `409` on duplicate conflicts.
 -  **Security & Resilience**: JSON payload limit (`10kb`), explicit CORS origin (`http://localhost:5173`), and graceful `SIGTERM`/`SIGINT` server and Prisma shutdown.
 
 ---
 
-## 5. Development Workflow
+## 6. Development Workflow
 
 ### Root Commands
 
 -  `pnpm dev`: Starts both backend and frontend dev servers in parallel via `concurrently`
 -  `pnpm run dev:backend`: Starts Docker PostgreSQL (`docker compose up -d`) and `nodemon`
 -  `pnpm run dev:frontend`: Starts Vite dev server
+-  `pnpm start`: Starts both backend and frontend production builds in parallel via `concurrently`
+-  `pnpm run start:backend`: Starts the backend production build (`node dist/index.js`)
+-  `pnpm run start:frontend`: Serves the frontend production build (`vite preview --port 5173`)
 -  `pnpm run build`: Builds `backend` (`rimraf dist && prisma generate && tsc`) then `frontend` (`tsc -b && vite build`)
 -  `pnpm run format`: Formats the repository with Prettier
 -  `pnpm run clear`: Removes `frontend/dist` and `backend/dist`
@@ -163,4 +218,4 @@ Configured in root `package.json` and enforced via `pnpm run format`:
 ### Package-Specific Commands
 
 -  **Backend**: `pnpm --dir backend prisma:generate`, `pnpm --dir backend prisma:migrate`, `pnpm --dir backend prisma:studio`, `pnpm --dir backend start`
--  **Frontend**: `pnpm --dir frontend lint`, `pnpm --dir frontend preview`
+-  **Frontend**: `pnpm --dir frontend lint`, `pnpm --dir frontend preview`, `pnpm --dir frontend start`
