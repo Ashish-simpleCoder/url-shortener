@@ -10,6 +10,7 @@
       "start:frontend": "pnpm --dir frontend start",
       "start:backend": "pnpm --dir backend start",
       "build": "pnpm --dir backend build && pnpm --dir frontend build",
+      "routes:preview": "pnpm --dir backend routes:preview",
       "format": "prettier --cache --write \"**/*.{js,ts,jsx,tsx,json,md,css}\"",
       "clear": "rm -rf frontend/dist backend/dist"
    },

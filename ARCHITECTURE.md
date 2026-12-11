@@ -97,11 +97,46 @@ graph TD
 -  **Framework**: Express 5 (`^5.2.1`) with `cors` and `dotenv`
 -  **Database & ORM**: PostgreSQL 16 (`docker-compose.yml`) with Prisma 7 (`^7.10.1`) and `@prisma/adapter-pg`
 -  **Dev & Build**: `nodemon` + `tsx` for hot-reloading (`src/` and `../shared`), `tsc` for TypeScript compilation (`dist/`), `rimraf` for clean builds
--  **API Endpoints**:
-   -  `POST /api/urls/shorten`: Validates body with `urlSchemas.createUrl` and creates a short URL
-   -  `GET /api/:short_code`: Validates params with `urlSchemas.getUrl`, tracks click, and redirects
-   -  `GET /api/urls/:short_code/stats`: Validates params with `urlSchemas.getUrl` and returns URL stats
-   -  `GET /health`: Verifies API and PostgreSQL connectivity (`SELECT 1`)
+-  **API Endpoints**: See [Section 4: API Route Graph & Live Preview](#4-api-route-graph--live-preview)
+
+---
+
+## 4. API Route Graph & Live Preview
+
+### Route Hierarchy Graph
+
+```mermaid
+flowchart LR
+    App["Express App (backend/src/app.ts)"]
+
+    App --> Health["GET /health<br/>DB check (SELECT 1) -> 200 / 503"]
+    App --> Api["/api (url.route.ts)"]
+
+    Api --> UrlsGroup["/urls"]
+    Api --> Resolve["GET /:short_code<br/>validate(getUrl, params)<br/>resolveAndTrack -> 308 Redirect"]
+
+    UrlsGroup --> Shorten["POST /shorten<br/>validate(createUrl, body)<br/>createShortCode -> 201 Created"]
+    UrlsGroup --> Stats["GET /:short_code/stats<br/>validate(getUrl, params)<br/>getUrlStats -> 200 OK"]
+```
+
+### Route Tree
+
+```text
+/ (Express App)
+├── GET  /health                              # PostgreSQL connectivity check (200 | 503)
+└── /api                                      # url.route.ts
+    ├── GET  /:short_code                     # Validate params -> resolve & record click -> 308 redirect
+    └── /urls
+        ├── POST /shorten                     # Validate body (createUrl) -> create short URL -> 201
+        └── GET  /:short_code/stats           # Validate params (getUrl) -> fetch URL stats -> 200
+```
+
+### Runtime Route Analyzer & Realtime Web Preview
+
+-  **Runtime Analyzer (`backend/src/utils/route-analyzer.ts`)**: Introspects Express 5's `app.router.stack` at runtime, tracks nested `use()` mount paths, and extracts Zod schema field metadata from `validate()` middleware.
+-  **Dev Introspection Endpoints (`backend/src/app.ts`)**: In non-production mode, exposes `GET /api/__routes` (JSON snapshot) and `GET /api/__routes/stream` (SSE stream).
+-  **CLI Watch & Preview (`pnpm run routes:preview`)**: Runs `backend/src/scripts/routes-preview.ts`, prints the live ASCII route tree in the terminal, watches `backend/src` & `shared` for changes, and serves a realtime SSE preview at `http://localhost:4100`.
+-  **Frontend API Explorer (`frontend/src/components/ApiExplorer.tsx`)**: Interactive `#/routes` view in the web app with collapsible route tree, search/method filter, Zod schema inspector, and a live "Try Endpoint" runner.
 
 ### `frontend` (`frontend/`)
 
@@ -211,6 +246,7 @@ Configured in root `package.json` and enforced via `pnpm run format`:
 -  `pnpm run start:backend`: Starts the backend production build (`node dist/index.js`)
 -  `pnpm run start:frontend`: Serves the frontend production build (`vite preview --port 5173`)
 -  `pnpm run build`: Builds `backend` (`rimraf dist && prisma generate && tsc`) then `frontend` (`tsc -b && vite build`)
+-  `pnpm run routes:preview`: Analyzes Express routes at runtime, prints the route tree, and starts the realtime web preview (`http://localhost:4100`)
 -  `pnpm run format`: Formats the repository with Prettier
 -  `pnpm run clear`: Removes `frontend/dist` and `backend/dist`
 

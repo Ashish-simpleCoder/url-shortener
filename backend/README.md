@@ -7,17 +7,24 @@ This is the backend service for the URL Shortener application. It provides RESTf
 The project is organized in a domain-driven fashion under `src/resources/`. The `url` resource includes:
 
 -  **`url.controller.ts`**: Handles request orchestration.
--  **`url.route.ts`**: Defines endpoints (`POST /url/shorten`, `GET /url/shorten/:short_code`).
--  **`url.schema.ts`**: Uses Zod to validate input data (long URL format and short code length).
--  **`url.service.ts`**: Manages business logic (e.g., short code generation/retries).
--  **`url.repository.ts`**: Handles database interactions (using `pg` pool).
+-  **`url.route.ts`**: Defines `/api` endpoints (`POST /urls/shorten`, `GET /:short_code`, `GET /urls/:short_code/stats`).
+-  **`url.schema.ts`**: Re-exports Zod schemas from `shared` (`urlSchemas.createUrl`, `urlSchemas.getUrl`).
+-  **`url.service.ts`**: Manages business logic (e.g., short code generation/retries, custom alias validation).
 
-## Key Technical Details
+## API Route Tree
 
--  **Validation**: Centralized `validate` middleware standardizes `400 Bad Request` responses for invalid inputs using Zod.
--  **Database**: Connects to the database pool as configured in `configs/db.ts`.
+```text
+/ (Express App)
+├── GET  /health
+└── /api
+    ├── GET  /:short_code
+    └── /urls
+        ├── POST /shorten
+        └── GET  /:short_code/stats
+```
 
 ## Commands
 
 -  `pnpm dev`: Runs the application using `nodemon`.
+-  `pnpm routes:preview`: Analyzes routes at runtime and serves an interactive realtime preview at `http://localhost:4100`.
 -  `pnpm format`: Formats code globally.
