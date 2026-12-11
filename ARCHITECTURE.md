@@ -56,7 +56,6 @@ graph TD
 │       │   ├── url.controller.ts   # Request/response handling
 │       │   ├── url.service.ts      # Business logic
 │       │   └── url.schema.ts       # Re-exports urlSchemas from shared
-│       ├── store/prismaStore.ts    # Data persistence layer
 │       ├── types/urls.type.ts      # Domain TypeScript types
 │       └── utils/index.ts          # Utility helpers
 └── frontend/                       # React 19 + Vite 8 SPA
@@ -130,7 +129,7 @@ flowchart TD
     SaveCustom -->|Success| Res201["201 Created"]
 
     Branch -->|No| Gen["generateRandomCode(7) via crypto.randomBytes"]
-    Gen --> SaveRand["prismaStore.save (isCustomAlias: false)"]
+    Gen --> SaveRand["prisma.url.create (isCustomAlias: false)"]
     SaveRand -->|Success| Res201
     SaveRand -->|"P2002 & attempt < 5"| Gen
     SaveRand -->|"P2002 & attempt == 5"| ErrRetry["Error: Max retries (5) exceeded"]
@@ -146,8 +145,8 @@ flowchart TD
 ### Collision Handling & Persistence
 
 -  **Database Enforcement**: Uniqueness is enforced at the PostgreSQL layer via `@unique` on `Url.shortCode` (`urls.short_code` in `backend/prisma/schema.prisma`).
--  **Bounded Retry Loop**: `UrlService.createShortenUrl` attempts to persist the generated code via `prismaStore.save` (`isCustomAlias: false` by default) up to `MAX_RETRIES = 5` times.
--  **Prisma `P2002` Handling**: If `prismaStore.save` throws `Prisma.PrismaClientKnownRequestError` with code `P2002` (unique constraint violation), the loop generates a new 7-character code and retries. On the 5th consecutive collision, an error is thrown; non-`P2002` errors are re-thrown immediately.
+-  **Bounded Retry Loop**: `UrlService.createShortenUrl` attempts to persist the generated code via `prisma.url.create` (`isCustomAlias: false` by default) up to `MAX_RETRIES = 5` times.
+-  **Prisma `P2002` Handling**: If `prisma.url.create` throws `Prisma.PrismaClientKnownRequestError` with code `P2002` (unique constraint violation), the loop generates a new 7-character code and retries. On the 5th consecutive collision, an error is thrown; non-`P2002` errors are re-thrown immediately.
 
 ### Custom Alias Path
 

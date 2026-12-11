@@ -1,4 +1,3 @@
-import { prismaStore } from '../../store/prismaStore'
 import { CreateUrlResponse, UrlStatsResponse } from '../../types/urls.type'
 import { generateRandomCode } from '../../utils'
 import { AppError } from '../../middlewares/error-handler'
@@ -7,11 +6,12 @@ import { prisma } from '../../lib/prisma'
 import { RESERVED_WORDS_CUSTOM_ALIAS } from '../../config/reservedWords'
 
 export class UrlService {
-   async createShortenUrl(originalUrl: string, customAlias?: string): Promise<CreateUrlResponse> {
+   async createUrl(originalUrl: string, customAlias?: string): Promise<CreateUrlResponse> {
       // If custom alias provided, try it directly
       if (customAlias) {
          return this.createWithCustomAlias(originalUrl, customAlias)
       }
+
       let attempt = 1
       const MAX_RETRIES = 5
       // Random generation with retry on collision
@@ -19,15 +19,29 @@ export class UrlService {
          try {
             const shortCode = generateRandomCode(7)
 
-            const url = await prismaStore.save({
-               id: crypto.randomUUID(),
-               shortCode,
-               originalUrl,
-               createdAt: new Date(),
-               clickCount: 0,
+            const url = await prisma.url.create({
+               data: {
+                  id: crypto.randomUUID(),
+                  shortCode,
+                  originalUrl,
+                  createdAt: new Date(),
+                  clickCount: 0,
+               },
+               select: {
+                  id: true,
+                  shortCode: true,
+                  originalUrl: true,
+                  createdAt: true,
+                  clickCount: true,
+               },
             })
 
-            return this.toCreateResponse(url.shortCode, url.originalUrl, url.createdAt)
+            return {
+               shortCode,
+               originalUrl,
+               createdAt: url.createdAt,
+               shortUrl: `${process.env.BASE_URL}/api/${shortCode}`,
+            }
          } catch (err: unknown) {
             // P2002 = Unique constraint violation in Prisma
             if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
@@ -47,23 +61,49 @@ export class UrlService {
       throw new AppError('Failed to generate short code', 503)
    }
 
-   async resolveAndTrack(shortCode: string): Promise<string> {
-      const record = await prismaStore.findByShortCode(shortCode)
-
+   async resolveUrl(shortCode: string): Promise<{ originalUrl: string; id: string }> {
+      const record = await prisma.url.findUnique({
+         where: { shortCode },
+         select: {
+            id: true,
+            shortCode: true,
+            originalUrl: true,
+            redirectType: true,
+            isActive: true,
+            expiresAt: true,
+         },
+      })
       if (!record) {
          throw new AppError('Short URL not found', 404)
       }
 
-      // Increment click count (fire and forget — don't slow down the redirect)
-      prismaStore.incrementClickCount(shortCode).catch((err) => {
-         console.error('Failed to increment click count:', err)
-      })
+      // check if url is deactivated
+      if (!record.isActive) {
+         throw new AppError('This short url has been deactivated', 410)
+      }
 
-      return record.originalUrl
+      // check if URL has expired
+      if (record.expiresAt && record.expiresAt < new Date()) {
+         throw new AppError('This short URL has expired', 410)
+      }
+
+      return { originalUrl: record.originalUrl, id: record.id }
    }
 
    async getUrlStats(shortCode: string): Promise<UrlStatsResponse> {
-      const record = await prismaStore.findByShortCode(shortCode)
+      const record = await prisma.url.findUnique({
+         where: { shortCode },
+         select: {
+            id: true,
+            shortCode: true,
+            originalUrl: true,
+            redirectType: true,
+            isActive: true,
+            expiresAt: true,
+            createdAt: true,
+            clickCount: true,
+         },
+      })
 
       if (!record) {
          throw new AppError('Short URL not found', 404)
@@ -78,13 +118,25 @@ export class UrlService {
       }
    }
 
-   private toCreateResponse(shortCode: string, originalUrl: string, createdAt: Date): CreateUrlResponse {
-      return {
-         shortCode,
-         shortUrl: `${process.env.BASE_URL}/api/${shortCode}`,
-         originalUrl,
-         createdAt,
-      }
+   /**
+    * Deactivate a URL (soft delete).
+    * The URL still exists in the database but won't redirect.
+    */
+   async deactivateUrl(shortCode: string) {
+      return prisma.url.update({
+         where: { shortCode },
+         data: { isActive: false },
+      })
+   }
+
+   /**
+    * Reactivate a previously deactivated URL.
+    */
+   async reactivateUrl(shortCode: string) {
+      return prisma.url.update({
+         where: { shortCode },
+         data: { isActive: true },
+      })
    }
 
    private async createWithCustomAlias(originalUrl: string, alias: string) {
@@ -102,10 +154,10 @@ export class UrlService {
          })
 
          return {
-            shortUrl: `${process.env.BASE_URL}/api/${url.shortCode}`,
-            shortCode: url.shortCode,
-            originalUrl: url.originalUrl,
+            shortCode: alias,
+            originalUrl: originalUrl,
             createdAt: url.createdAt,
+            shortUrl: `${process.env.BASE_URL}/api/${url.shortCode}`,
          }
       } catch (error) {
          if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
