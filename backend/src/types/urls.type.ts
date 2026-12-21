@@ -15,4 +15,5 @@ export interface UrlStatsResponse {
    originalUrl: string
    createdAt: Date
    clickCount: number
+   id: string
 }

@@ -1,2 +1,2 @@
-import { urlSchemas } from 'shared'
-export { urlSchemas }
+import { urlSchemas, type UrlSchemaTypes } from 'shared'
+export { urlSchemas, type UrlSchemaTypes }

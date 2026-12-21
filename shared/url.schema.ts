@@ -31,4 +31,20 @@ export const urlSchemas = {
          error: 'Invalid short_code',
       }),
    }),
+   getUrlClicksParams: z.object({
+      short_code: z.string({ error: 'short_code is required' }).refine((value) => SHORT_CODE_REGEX.test(value), {
+         error: 'Invalid short_code',
+      }),
+   }),
+   getUrlClicksQuery: z.object({
+      startDate: z.date({ error: 'Invalid start date' }).optional(),
+      endDate: z.date({ error: 'Invalid start date' }).optional(),
+      limit: z.coerce.number().optional(),
+      page: z.coerce.number().optional(),
+   }),
+}
+
+export interface UrlSchemaTypes {
+   GetUrlClicksParams: z.infer<(typeof urlSchemas)['getUrlClicksParams']>
+   GetUrlClicksQuery: z.infer<(typeof urlSchemas)['getUrlClicksQuery']>
 }

@@ -10,6 +10,15 @@ export function createApp(): Express {
 
    const app = express()
 
+   // Extracting Client IP Behind Proxies
+   // Trust first proxy (Nginx/load balancer)
+   // This makes req.ip return the real client IP
+   /* With trust proxy set, Express parses X-Forwarded-For and req.ip returns the correct client IP.
+      The number 1 means "trust one level of proxy."
+      If you're behind CloudFlare → Nginx (two proxies), use 2.
+   */
+   app.set('trust proxy', process.env.TRUST_PROXY_LEVEL ?? 1)
+
    app.use(
       cors({
          origin: 'http://localhost:5173',

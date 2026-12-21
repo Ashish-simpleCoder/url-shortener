@@ -2,9 +2,12 @@ import { Request, Response } from 'express'
 import { UrlService } from './url.service'
 import { getClientIp } from '../../utils'
 import { ClickService } from '../click/click.service'
+import { AnalyticsService } from '../analytic/analytic.service'
+import { urlSchemas, UrlSchemaTypes } from 'shared'
 
 const urlService = new UrlService()
 const clickService = new ClickService()
+const analyticsService = new AnalyticsService()
 
 const urlShortenerController = {
    async createShortCode(req: Request, res: Response) {
@@ -35,7 +38,27 @@ const urlShortenerController = {
 
       const url = await urlService.getUrlStats(short_code)
 
-      res.status(200).json(url)
+      const analytics = await analyticsService.getUrlAnalytics(url.id)
+
+      res.status(200).json({ ...url, analytics })
+   },
+   async getUrlClicks(req: Request, res: Response) {
+      const { short_code } = req.params as UrlSchemaTypes['GetUrlClicksParams']
+      const { limit = 10, page = 1 } = req.query as UrlSchemaTypes['GetUrlClicksQuery']
+
+      const url = await urlService.getUrlStats(short_code)
+
+      const [clicks, total] = await analyticsService.getUrlClicks(url.id, { limit: Number(limit), page: Number(page) })
+      res.status(200).json({
+         clicks,
+         pagination: {
+            page,
+            limit,
+            total,
+            totalPages: Math.ceil(total / limit),
+            hasMore: (page - 1) * limit + limit < total,
+         },
+      })
    },
 }
 

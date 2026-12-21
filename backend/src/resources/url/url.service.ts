@@ -115,6 +115,7 @@ export class UrlService {
          originalUrl: record.originalUrl,
          createdAt: record.createdAt,
          clickCount: record.clickCount,
+         id: record.id,
       }
    }
 
