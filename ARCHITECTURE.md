@@ -124,6 +124,8 @@ flowchart TD
     Api --> Resolve["GET /:short_code<br/>validate(getUrl, params)<br/>url.controller: resolveAndTrack -> 308 Redirect"]
 
     UrlsGroup --> Shorten["POST /shorten<br/>validate(createUrl, body)<br/>url.controller: createShortCode -> 201 Created"]
+    UrlsGroup --> Deactivate["PATCH /:short_code/deactivate<br/>validate(getUrl, params)<br/>url.controller: deactivateUrl -> 200 OK"]
+    UrlsGroup --> Reactivate["PATCH /:short_code/reactivate<br/>validate(getUrl, params)<br/>url.controller: reactivateUrl -> 200 OK"]
     UrlsGroup --> Stats["GET /:short_code/stats<br/>validate(getUrl, params)<br/>analytic.controller: getUrlStats -> 200 OK"]
     UrlsGroup --> Clicks["GET /:short_code/clicks<br/>validate(getUrlClicksParams, params) + validate(getUrlClicksQuery, query)<br/>analytic.controller: getUrlClicks -> 200 OK"]
 ```
@@ -136,9 +138,11 @@ flowchart TD
 └── /api                                      # analytic.route.ts + url.route.ts
     ├── GET  /:short_code                     # url.route.ts -> resolve & record click (ClickService) -> 308 redirect
     └── /urls
-        ├── POST /shorten                     # url.route.ts -> create short URL (UrlService) -> 201
-        ├── GET  /:short_code/stats           # analytic.route.ts -> fetch URL stats & analytics (AnalyticsService) -> 200
-        └── GET  /:short_code/clicks          # analytic.route.ts -> paginated click logs (AnalyticsService) -> 200
+        ├── POST  /shorten                    # url.route.ts -> create short URL (UrlService) -> 201
+        ├── PATCH /:short_code/deactivate     # url.route.ts -> deactivate short URL (UrlService) -> 200
+        ├── PATCH /:short_code/reactivate     # url.route.ts -> reactivate short URL (UrlService) -> 200
+        ├── GET   /:short_code/stats          # analytic.route.ts -> fetch URL stats & analytics (AnalyticsService) -> 200
+        └── GET   /:short_code/clicks         # analytic.route.ts -> paginated click logs (AnalyticsService) -> 200
 ```
 
 ### Runtime Route Analyzer & Realtime Web Preview

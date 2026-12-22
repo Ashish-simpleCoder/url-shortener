@@ -136,20 +136,35 @@ export class UrlService {
     * The URL still exists in the database but won't redirect.
     */
    async deactivateUrl(shortCode: string) {
-      return prisma.url.update({
-         where: { shortCode },
-         data: { isActive: false },
-      })
+      return this.#setUrlActiveState(shortCode, false)
    }
 
    /**
     * Reactivate a previously deactivated URL.
     */
    async reactivateUrl(shortCode: string) {
-      return prisma.url.update({
-         where: { shortCode },
-         data: { isActive: true },
-      })
+      return this.#setUrlActiveState(shortCode, true)
+   }
+
+   async #setUrlActiveState(shortCode: string, isActive: boolean) {
+      try {
+         return await prisma.url.update({
+            where: { shortCode },
+            data: { isActive },
+            select: {
+               id: true,
+               shortCode: true,
+               originalUrl: true,
+               isActive: true,
+               updatedAt: true,
+            },
+         })
+      } catch (err: unknown) {
+         if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2025') {
+            throw new AppError('Short URL not found', 404)
+         }
+         throw err
+      }
    }
 
    private async createWithCustomAlias(originalUrl: string, alias: string) {

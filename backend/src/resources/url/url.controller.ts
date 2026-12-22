@@ -35,6 +35,20 @@ const urlShortenerController = {
             console.error('Failed to record click:', err)
          })
    },
+
+   async deactivateUrl(req: Request, res: Response) {
+      const { short_code } = req.params as { short_code: string }
+      const url = await urlService.deactivateUrl(short_code)
+
+      res.status(200).json(url)
+   },
+
+   async reactivateUrl(req: Request, res: Response) {
+      const { short_code } = req.params as { short_code: string }
+      const url = await urlService.reactivateUrl(short_code)
+
+      res.status(200).json(url)
+   },
 }
 
 export default urlShortenerController
