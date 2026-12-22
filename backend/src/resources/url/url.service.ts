@@ -12,10 +12,9 @@ export class UrlService {
          return this.createWithCustomAlias(originalUrl, customAlias)
       }
 
-      let attempt = 1
       const MAX_RETRIES = 5
       // Random generation with retry on collision
-      for (attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+      for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
          try {
             const shortCode = generateRandomCode(7)
 
@@ -90,6 +89,19 @@ export class UrlService {
       return { originalUrl: record.originalUrl, id: record.id }
    }
 
+   async getUrlIdByShortCode(shortCode: string): Promise<string> {
+      const record = await prisma.url.findUnique({
+         where: { shortCode },
+         select: { id: true },
+      })
+
+      if (!record) {
+         throw new AppError('Short URL not found', 404)
+      }
+
+      return record.id
+   }
+
    async getUrlStats(shortCode: string): Promise<UrlStatsResponse> {
       const record = await prisma.url.findUnique({
          where: { shortCode },
@@ -111,7 +123,7 @@ export class UrlService {
 
       return {
          shortCode: record.shortCode,
-         shortUrl: `${process.env.BASE_URL}/${shortCode}`,
+         shortUrl: `${process.env.BASE_URL}/api/${shortCode}`,
          originalUrl: record.originalUrl,
          createdAt: record.createdAt,
          clickCount: record.clickCount,

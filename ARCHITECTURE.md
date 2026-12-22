@@ -51,11 +51,19 @@ graph TD
 │       ├── middlewares/
 │       │   ├── error-handler.ts    # AppError class & global errorHandler
 │       │   └── validate.ts         # Zod request validation middleware
-│       ├── resources/url/          # URL domain module
-│       │   ├── url.route.ts        # Express router
-│       │   ├── url.controller.ts   # Request/response handling
-│       │   ├── url.service.ts      # Business logic
-│       │   └── url.schema.ts       # Re-exports urlSchemas from shared
+│       ├── resources/
+│       │   ├── analytic/           # Analytics & click-log reporting module
+│       │   │   ├── analytic.route.ts
+│       │   │   ├── analytic.controller.ts
+│       │   │   └── analytic.service.ts
+│       │   ├── click/              # Click ingestion & enrichment module
+│       │   │   ├── click.service.ts
+│       │   │   └── click-enricher.ts
+│       │   └── url/                # URL lifecycle & resolution module
+│       │       ├── url.route.ts
+│       │       ├── url.controller.ts
+│       │       ├── url.service.ts
+│       │       └── url.schema.ts
 │       ├── types/urls.type.ts      # Domain TypeScript types
 │       └── utils/index.ts          # Utility helpers
 └── frontend/                       # React 19 + Vite 8 SPA
@@ -106,17 +114,18 @@ graph TD
 ### Route Hierarchy Graph
 
 ```mermaid
-flowchart LR
+flowchart TD
     App["Express App (backend/src/app.ts)"]
 
     App --> Health["GET /health<br/>DB check (SELECT 1) -> 200 / 503"]
-    App --> Api["/api (url.route.ts)"]
+    App --> Api["/api (analytic.route.ts + url.route.ts)"]
 
     Api --> UrlsGroup["/urls"]
-    Api --> Resolve["GET /:short_code<br/>validate(getUrl, params)<br/>resolveAndTrack -> 308 Redirect"]
+    Api --> Resolve["GET /:short_code<br/>validate(getUrl, params)<br/>url.controller: resolveAndTrack -> 308 Redirect"]
 
-    UrlsGroup --> Shorten["POST /shorten<br/>validate(createUrl, body)<br/>createShortCode -> 201 Created"]
-    UrlsGroup --> Stats["GET /:short_code/stats<br/>validate(getUrl, params)<br/>getUrlStats -> 200 OK"]
+    UrlsGroup --> Shorten["POST /shorten<br/>validate(createUrl, body)<br/>url.controller: createShortCode -> 201 Created"]
+    UrlsGroup --> Stats["GET /:short_code/stats<br/>validate(getUrl, params)<br/>analytic.controller: getUrlStats -> 200 OK"]
+    UrlsGroup --> Clicks["GET /:short_code/clicks<br/>validate(getUrlClicksParams, params) + validate(getUrlClicksQuery, query)<br/>analytic.controller: getUrlClicks -> 200 OK"]
 ```
 
 ### Route Tree
@@ -124,11 +133,12 @@ flowchart LR
 ```text
 / (Express App)
 ├── GET  /health                              # PostgreSQL connectivity check (200 | 503)
-└── /api                                      # url.route.ts
-    ├── GET  /:short_code                     # Validate params -> resolve & record click -> 308 redirect
+└── /api                                      # analytic.route.ts + url.route.ts
+    ├── GET  /:short_code                     # url.route.ts -> resolve & record click (ClickService) -> 308 redirect
     └── /urls
-        ├── POST /shorten                     # Validate body (createUrl) -> create short URL -> 201
-        └── GET  /:short_code/stats           # Validate params (getUrl) -> fetch URL stats -> 200
+        ├── POST /shorten                     # url.route.ts -> create short URL (UrlService) -> 201
+        ├── GET  /:short_code/stats           # analytic.route.ts -> fetch URL stats & analytics (AnalyticsService) -> 200
+        └── GET  /:short_code/clicks          # analytic.route.ts -> paginated click logs (AnalyticsService) -> 200
 ```
 
 ### Runtime Route Analyzer & Realtime Web Preview

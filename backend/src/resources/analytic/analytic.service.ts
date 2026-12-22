@@ -1,10 +1,22 @@
-import { count } from 'node:console'
 import { prisma } from '../../lib/prisma'
 
+const DEFAULT_ANALYTICS_WINDOW_DAYS = 30
+
+type AnalyticsDateRange = {
+   startDate?: Date | undefined
+   endDate?: Date | undefined
+}
+
+interface UrlClicksQuery extends AnalyticsDateRange {
+   limit: number
+   page: number
+}
+
 export class AnalyticsService {
-   async getUrlAnalytics(urlId: string, query?: { startDate?: Date; endDate?: Date }) {
+   async getUrlAnalytics(urlId: string, query?: AnalyticsDateRange) {
       const endDate = query?.endDate ?? new Date()
-      const startDate = query?.startDate ?? new Date(endDate.getTime() - 30 * 24 * 60 * 60 * 1000) // Default: last 30 days
+      const startDate =
+         query?.startDate ?? new Date(endDate.getTime() - DEFAULT_ANALYTICS_WINDOW_DAYS * 24 * 60 * 60 * 1000)
 
       const [totalClicks, uniqueVisitors, browserBreakdown, referrer, country, devices, clicksOverTime] =
          await Promise.all([
@@ -20,14 +32,24 @@ export class AnalyticsService {
       return { totalClicks, uniqueVisitors, browserBreakdown, referrer, country, devices, clicksOverTime }
    }
 
-   async getUrlClicks(urlId: string, query: { limit: number; page: number }) {
+   async getUrlClicks(urlId: string, query: UrlClicksQuery) {
       const offset = (query.page - 1) * query.limit
+      const endDate = query?.endDate ?? new Date()
+      const startDate =
+         query?.startDate ?? new Date(endDate.getTime() - DEFAULT_ANALYTICS_WINDOW_DAYS * 24 * 60 * 60 * 1000)
 
-      return [
-         await prisma.click.findMany({
-            where: {
-               urlId: urlId,
-            },
+      const where = {
+         urlId,
+         timestamp: {
+            gte: startDate,
+            lte: endDate,
+         },
+      }
+
+      return Promise.all([
+         prisma.click.findMany({
+            where,
+            orderBy: { timestamp: 'desc' },
             take: query.limit,
             skip: offset,
             select: {
@@ -43,12 +65,8 @@ export class AnalyticsService {
                city: true,
             },
          }),
-         await prisma.click.count({
-            where: {
-               urlId: urlId,
-            },
-         }),
-      ] as const
+         prisma.click.count({ where }),
+      ])
    }
 
    #getTotalClicks(urlId: string, startDate: Date, endDate: Date) {
@@ -59,6 +77,7 @@ export class AnalyticsService {
          },
       })
    }
+
    async #getUniqueVisitors(urlId: string, startDate: Date, endDate: Date) {
       const res = await prisma.click.groupBy({
          by: ['visitorId'],
@@ -82,12 +101,12 @@ export class AnalyticsService {
 
       return res.length
    }
+
    async #getBrowserBreakdown(urlId: string, startDate: Date, endDate: Date) {
       const res = await prisma.click.groupBy({
          by: ['browser'],
          _count: true,
          orderBy: { _count: { browser: 'desc' } },
-         // take: 10,
          where: {
             urlId: urlId,
             timestamp: { gte: startDate, lte: endDate },
@@ -101,6 +120,7 @@ export class AnalyticsService {
          percentage: total > 0 ? Math.round((row._count / total) * 10000) / 100 : 0,
       }))
    }
+
    async #getReferrerBreakdown(urlId: string, startDate: Date, endDate: Date) {
       const res = await prisma.click.groupBy({
          by: ['referrer'],
@@ -156,15 +176,16 @@ export class AnalyticsService {
    }
 
    async #getClicksOverTime(urlId: string, startDate: Date, endDate: Date, groupBy: string) {
-      const result: any[] = await prisma.$queryRaw`
+      const result: Array<{ period: Date; clicks: number; unique_visitors: number }> = await prisma.$queryRaw`
         Select
           date_trunc(${groupBy}, timestamp) as period,
           Count(*)::int as clicks,
           Count(Distinct visitor_id)::int as unique_visitors
         From clicks
-        Where url_id=${urlId}
-          And timestamp >= ${startDate}
-          And timestamp <= ${endDate}
+        Where
+          url_id=${urlId}
+            And timestamp >= ${startDate}
+            And timestamp <= ${endDate}
         Group By period
         Order by period Asc
       `

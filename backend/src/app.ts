@@ -1,6 +1,7 @@
 import express, { Express } from 'express'
 import cors from 'cors'
-import router from './resources/url/url.route'
+import urlRouter from './resources/url/url.route'
+import analyticRouter from './resources/analytic/analytic.route'
 import { prisma } from './lib/prisma'
 import { errorHandler } from './middlewares/error-handler'
 import { analyzeRoutes, trackExpressMountPaths } from './utils/route-analyzer'
@@ -53,7 +54,8 @@ export function createApp(): Express {
       })
    }
 
-   app.use('/api', router)
+   app.use('/api', analyticRouter)
+   app.use('/api', urlRouter)
 
    app.get('/health', async (_req, res) => {
       try {
